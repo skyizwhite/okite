@@ -318,7 +318,10 @@
                         #+sbcl (:unlisted "okite-preloaded-fixture/main" :main "sb-posix" nil)))
                "it is a dependency on the system of its name, whether or not the image had it")
            (ok (null (layer-violations 'preloaded-listed))
-               "and listing it is enough, while common-lisp and uiop are still no dependencies"))
+               "and listing it is enough")
+           (ok (equal (okite/layers::file-dependencies "okite-preloaded-fixture" "main")
+                      '("okite-preloaded" #+sbcl "sb-posix"))
+               "while common-lisp, uiop and the implementation's own packages (sb-ext, ccl) are no dependencies"))
       (remhash "OKITE-PRELOADED" table))))
 
 (deftest ensure-layers-signals
