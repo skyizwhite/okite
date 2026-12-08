@@ -27,9 +27,9 @@ loaded.
   (:allow (:usecases :domain)
           (:infra    :domain :usecases)
           (:web      :domain :usecases)
-          (:main     :domain :usecases :infra :web))
+          (:main     :infra :web))
   (:libraries ("cl-dbi" :infra)
-              ("clack" :web :main))
+              ("clack" :web))
   (:anywhere "alexandria")
   (:forbid "my-app-client"))
 ```
