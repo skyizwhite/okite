@@ -179,22 +179,37 @@ Directories whose name starts with a dot (.qlot, .git) are not walked."
       (walk (asdf:component-pathname (asdf:find-system system)) ""))
     (sort found #'string<)))
 
-(defun dependency-name (dependency)
-  "The system a :depends-on entry names: a string, or (:version name ...),
-(:feature feature name) or (:require name)."
-  (etypecase dependency
-    ((or string symbol) (string-downcase (string dependency)))
-    (cons (ecase (first dependency)
-            (:version (dependency-name (second dependency)))
-            (:feature (dependency-name (third dependency)))
-            (:require (dependency-name (second dependency)))))))
+(defun preloaded-system (package-name)
+  "The system a package ASDF takes as preloaded stands for: the one of its name,
+when there is one and it is not ASDF or UIOP, which every image has."
+  (let ((name (string-downcase package-name)))
+    (and (not (member (asdf:primary-system-name name) '("asdf" "uiop") :test #'string=))
+         (asdf:find-system name nil)
+         name)))
+
+(defun package-system (package-name)
+  "The system PACKAGE-NAME stands for, as ASDF maps it, but for a package ASDF
+found when it was itself loaded. ASDF takes that one as preloaded and leaves it
+out, so which packages are left out depends on how the image was built
+(roswell's SBCL has sb-posix in its core, a plain one does not)."
+  (let ((known (gethash package-name asdf/package-inferred-system::*package-inferred-systems*)))
+    (cond ((eq known t) (preloaded-system package-name))
+          (known known)
+          (t (string-downcase package-name)))))
 
 (defun file-dependencies (system file)
-  (remove-duplicates
-   (mapcar #'dependency-name
-           (asdf:system-depends-on (asdf:find-system (format nil "~a/~a" system file))))
-   :test #'string=
-   :from-end t))
+  "The systems FILE uses, in the order its defpackage names them. ASDF is asked
+for the file first, so a file it cannot read signals as before."
+  (asdf:find-system (format nil "~a/~a" system file))
+  (let ((form (asdf/package-inferred-system::file-defpackage-form
+               (uiop:subpathname (asdf:component-pathname (asdf:find-system system))
+                                 (format nil "~a.lisp" file)))))
+    (remove-duplicates
+     (loop :for package :in (asdf/package-inferred-system::package-dependencies form)
+           :for name := (package-system package)
+           :when name :collect name)
+     :test #'string=
+     :from-end t)))
 
 ;;; The layers applied
 

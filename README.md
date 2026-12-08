@@ -60,7 +60,10 @@ A dependency on the system itself (a file that imports `my-app`) counts as one
 on its `main` file, which package-inferred systems conventionally nickname after
 the system. Packages ASDF provides without a system — `common-lisp`, `uiop`,
 `asdf` — are not dependencies as ASDF sees them, so no layer can be kept from
-them.
+them. A package the image already had when ASDF was loaded, which ASDF leaves
+out as preloaded, is still a dependency on the system of its name when there is
+one, so an SBCL contrib such as `sb-posix` is one whether or not the image was
+built with it, and a check gives the same result in every image.
 
 ```lisp
 (okite:layer-violations 'my-app)
