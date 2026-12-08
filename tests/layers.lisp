@@ -294,6 +294,36 @@
   (ok (null (layer-violations 'names-in-capitals))
       "as the systems ASDF names are"))
 
+(define-layers preloaded-unlisted
+  (:system "okite-preloaded-fixture")
+  (:layers (:main "main")))
+
+(define-layers preloaded-listed
+  (:system "okite-preloaded-fixture")
+  (:layers (:main "main"))
+  (:libraries ("okite-preloaded" :main) #+sbcl ("sb-posix" :main)))
+
+(deftest a-package-the-image-had-before-asdf-is-still-a-dependency
+  ;; ASDF takes a package that existed when it was loaded, as an SBCL contrib
+  ;; built into the image may, as preloaded, and leaves it out of a file's
+  ;; dependencies; okite-preloaded stands for one, whatever the image
+  (let ((table asdf/package-inferred-system::*package-inferred-systems*))
+    (setf (gethash "OKITE-PRELOADED" table) t)
+    (unwind-protect
+         (progn
+           (asdf:load-asd (asdf:system-relative-pathname "okite-test" "tests/preloaded/okite-preloaded.asd"))
+           (asdf:load-asd (asdf:system-relative-pathname "okite-test" "tests/preloaded/okite-preloaded-fixture.asd"))
+           (ok (equal (summary (layer-violations 'preloaded-unlisted))
+                      '((:unlisted "okite-preloaded-fixture/main" :main "okite-preloaded" nil)
+                        #+sbcl (:unlisted "okite-preloaded-fixture/main" :main "sb-posix" nil)))
+               "it is a dependency on the system of its name, whether or not the image had it")
+           (ok (null (layer-violations 'preloaded-listed))
+               "and listing it is enough")
+           (ok (equal (okite/layers::file-dependencies "okite-preloaded-fixture" "main")
+                      '("okite-preloaded" #+sbcl "sb-posix"))
+               "while common-lisp, uiop and the implementation's own packages (sb-ext, ccl) are no dependencies"))
+      (remhash "OKITE-PRELOADED" table))))
+
 (deftest ensure-layers-signals
   (ok (null (ensure-layers 'lenient)))
   (ok (signals (ensure-layers 'strict) 'violation-error))
